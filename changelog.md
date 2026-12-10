@@ -1,3 +1,6 @@
+# [1.3.3]
+Updated to Update 8
+
 # [1.3.2]
 Updated to use 1password for ci/cd
 

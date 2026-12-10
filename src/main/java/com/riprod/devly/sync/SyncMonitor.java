@@ -11,20 +11,14 @@ import javax.annotation.Nonnull;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 public final class SyncMonitor implements AssetMonitorHandler {
     public enum Toggle {
         CHANGED, ALREADY, UNAVAILABLE
     }
 
-    private static final long SETTLE_MILLIS = 100;
-
     private final AtomicBoolean enabled = new AtomicBoolean(false);
-    private final Map<String, ScheduledFuture<?>> pending = new ConcurrentHashMap<>();
     private volatile Path overrideRoot;
     private volatile boolean installed;
 
@@ -73,21 +67,7 @@ public final class SyncMonitor implements AssetMonitorHandler {
         for (Map.Entry<Path, EventKind> event : events.entrySet()) {
             if (event.getValue() == EventKind.ENTRY_DELETE) continue;
             if (!Files.isRegularFile(event.getKey())) continue;
-            schedule(root, PathUtil.normalizeRelative(root, event.getKey()));
+            SyncbackUtils.sync(root, PathUtil.normalizeRelative(root, event.getKey()));
         }
-    }
-
-    private void schedule(Path root, String target) {
-        AtomicReference<ScheduledFuture<?>> self = new AtomicReference<>();
-        ScheduledFuture<?> future = AssetMonitor.runTask(() -> {
-            ScheduledFuture<?> f = self.get();
-            if (f != null) f.cancel(false);
-            pending.remove(target, f);
-            if (!enabled.get()) return;
-            SyncbackUtils.sync(root, target);
-        }, SETTLE_MILLIS);
-        self.set(future);
-        ScheduledFuture<?> previous = pending.put(target, future);
-        if (previous != null) previous.cancel(false);
     }
 }
